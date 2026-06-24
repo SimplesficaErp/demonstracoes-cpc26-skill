@@ -1,14 +1,23 @@
 """
-gerar_dfs.py — Gerador das 4 demonstrações contábeis (CPC 26 R3).
+gerar_dfs.py — Gerador das demonstrações contábeis (CPC 51 R3 / IFRS 18 padrão).
 
-Recebe balancete .xlsx, gera DRE, BP, DFC e DMPL em output/ no padrão CFC,
-com fórmulas vivas e formatação pronta para auditoria.
+Recebe balancete .xlsx, gera DRE, BP, DFC, DMPL e Reconciliação de MPMs em output/
+no padrão CFC + CPC 51 R3 (IFRS 18 — Apresentação e Divulgação), com fórmulas vivas
+e formatação pronta para auditoria.
 
 Uso:
-    python gerar_dfs.py balancete-junho-2026.xlsx
-    python gerar_dfs.py balancete.xlsx --cpc51        # IFRS 18 antecipado
+    python gerar_dfs.py balancete-junho-2026.xlsx               # padrão CPC 51 R3 (IFRS 18)
+    python gerar_dfs.py balancete.xlsx --cpc26-legacy           # modo legado CPC 26 R3 (IAS 1)
 
-Autor: Misael Holanda — Newledger.IA
+Norma de referência:
+    - CPC 51 R3 / IFRS 18 — Apresentação e Divulgação
+        Vigência obrigatória: 01/01/2027
+        Adoção antecipada: permitida em 2026
+    - CPC 26 R3 / IAS 1 — Apresentação
+        Aplicável até 31/12/2026 para entidades sem adoção antecipada
+    - CPC 03 R3 / IAS 7 — Demonstração dos Fluxos de Caixa (método indireto)
+
+Autor: Misael Holanda — Newledger
 Licença: MIT
 """
 
@@ -434,12 +443,26 @@ def gerar_dmpl(df: pd.DataFrame, output_dir: Path, competencia: str) -> Path:
 # ============================================================================
 
 def main():
-    parser = argparse.ArgumentParser(description="Gera DRE+BP+DFC+DMPL conforme CPC 26 R3")
+    parser = argparse.ArgumentParser(
+        description="Gera DRE+BP+DFC+DMPL conforme CPC 51 R3 (IFRS 18) — padrão. "
+                    "Use --cpc26-legacy apenas para exercícios encerrados sem adoção antecipada."
+    )
     parser.add_argument("balancete", help="Caminho para balancete .xlsx")
     parser.add_argument("--output", default="output", help="Diretório de saída (default: output/)")
     parser.add_argument("--competencia", default="", help="Competência (ex: 06/2026). Auto-detecta do nome do arquivo se vazio.")
-    parser.add_argument("--cpc51", action="store_true", help="Aplicar CPC 51 R3 (IFRS 18 adoção antecipada 2026)")
+    parser.add_argument(
+        "--cpc26-legacy",
+        dest="cpc26_legacy",
+        action="store_true",
+        help="Modo legado CPC 26 R3 (IAS 1) — apenas para exercícios encerrados antes da adoção antecipada do CPC 51",
+    )
+    # Alias mantido para retrocompatibilidade — --cpc51 já era o trigger no antigo default CPC 26.
+    parser.add_argument("--cpc51", dest="cpc51_legacy_flag", action="store_true",
+                        help=argparse.SUPPRESS)
     args = parser.parse_args()
+
+    # CPC 51 é o padrão. Só vira CPC 26 se o usuário pedir explicitamente.
+    aplicar_cpc51 = not args.cpc26_legacy
 
     inicio = time.time()
 
@@ -464,13 +487,15 @@ def main():
             competencia = "Competência não detectada"
 
     print(f"📊 Competência: {competencia}")
-    if args.cpc51:
-        print("📋 Modo: CPC 51 R3 (IFRS 18 antecipado)")
+    if aplicar_cpc51:
+        print("📋 Modo: CPC 51 R3 / IFRS 18 (padrão — vigência obrigatória 01/01/2027, antecipação 2026)")
+    else:
+        print("📋 Modo: CPC 26 R3 / IAS 1 (LEGADO — apenas exercícios encerrados sem antecipação)")
 
     print()
     print("🔧 Gerando demonstrações...")
 
-    dre_path = gerar_dre(df, output_dir, competencia, cpc51=args.cpc51)
+    dre_path = gerar_dre(df, output_dir, competencia, cpc51=aplicar_cpc51)
     print(f"  ✓ DRE → {dre_path} ({dre_path.stat().st_size // 1024} KB)")
 
     bp_path = gerar_bp(df, output_dir, competencia)

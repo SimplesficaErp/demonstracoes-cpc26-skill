@@ -9,7 +9,7 @@
 
 set -e
 
-GH_USER="misaelholanda"      # ← AJUSTE se teu usuário do GitHub for diferente
+GH_USER="SimplesficaErp"     # ← Organização oficial Misael Holanda Neto
 REPO_NAME="demonstracoes-cpc26-skill"
 
 echo "🧹 Limpando .git zumbi (se existir do sandbox)..."
